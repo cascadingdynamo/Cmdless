@@ -17,21 +17,43 @@ Press **⌘F** to search applications in Applications or shortcuts elsewhere. Cl
 
 ## Choose which shortcuts apply
 
-In **Shortcuts**, search for an action such as Copy or a combination such as Ctrl+C, Control C or ⌘C. Filter by category, enabled state or modification. A category must be on for its individual switches to take effect.
+In **Shortcuts**, search for an action such as Copy or a combination such as Ctrl+C, Control C or ⌘C. Search aliases include “plain text”, “incognito”, “properties” and “task manager”. Filter by category, enabled state or modification. A category must be on for its individual switches to take effect.
 
-Select a row and press Space to toggle it. Press Return or double-click to edit a supported macOS destination. Windows inputs are fixed. Quit, Finder and system destinations have extra restrictions. **Reset** restores the selected rule. **Restore Shortcuts** resets the global mappings.
+Select a row and press Space to toggle it. Press Return or double-click to edit a supported macOS destination. The editor warns when another enabled shortcut uses the same destination. Sharing a destination is allowed. Windows inputs are fixed. Quit, Finder and system destinations have extra restrictions. **Reset** restores the selected rule. **Restore Shortcuts** resets the global mappings.
 
 **Ctrl+Q** and **Windows system** are off by default. Enabling Windows system can replace familiar Mac shortcuts on every attached keyboard.
 
 | Optional shortcut | Behavior |
 | --- | --- |
+| Ctrl+Shift+Esc | Open Activity Monitor, with its separate switch enabled |
+| Win+I | Open System Settings, with its separate switch enabled |
 | Win+E | Open Finder |
 | Win+L | Lock the Mac |
 | Win+D | Show the desktop |
 | Win+Shift+S | Copy a screen region to the clipboard |
 | F14 | Copy the screen to the clipboard, with its separate switch enabled |
 
-In Finder, rename, open and move to Trash require a recognized selection. Search, rename fields and unsupported views may keep their native behavior. To move a file, use Finder’s **⌘C** followed by **⌥⌘V**. Cmdless does not cut files.
+## Cut and paste
+
+**Ctrl+X** cuts selected text. **Ctrl+V** pastes normally. **Ctrl+Shift+V** uses the destination app’s formatting. Cmdless sends **⌥⇧⌘V** for Paste and Match Style, or **⇧⌘V** in Chrome and Firefox. Support depends on the app. You can change the destination under **Shortcuts → Editing → Paste and Match Style**, or set an app-specific override. Cmdless leaves clipboard contents untouched.
+
+On compatible PC keyboards, **Ctrl+Insert** copies and **Shift+Insert** pastes. **Shift+Delete** cuts in recognized text controls. Delete means the forward Delete key, not Backspace.
+
+### Move files in Finder
+
+1. Select files in a supported Finder window. Press **Ctrl+X**. Finder copies the selection. The originals stay in place.
+2. Wait for the scissors icon in the menu bar. Open a destination folder in Finder.
+3. Press **Ctrl+V** once. Cmdless sends Finder’s native **Move Item Here** command. Finder handles conflicts, permissions and any confirmation.
+
+**Escape** or **Cancel Cut** in the menu cancels the move. Switching apps, changing the clipboard, pausing, or waiting two minutes also cancels it. The copied items remain on the clipboard. A subsequent Ctrl+V uses normal paste.
+
+If the scissors do not appear, do not assume the move is armed. Check **Shortcuts → Finder → Cut files** and keep the normal Ctrl+V mapping enabled. If Finder cannot confirm the selection or the clipboard change, use **⌘C** followed by **⌥⌘V** instead. Only the clipboard change count and the availability of file URLs are checked. Cmdless never reads the paths or moves files itself.
+
+In recognized text fields, Ctrl+X still cuts text. **Alt+Enter** opens Get Info for the selection. **Ctrl+Shift+N** creates a folder in a supported Finder view.
+
+### Browsers
+
+**F5** sends Reload. **Ctrl+Shift+N** opens a private window using ⌘⇧N in Safari and Chrome or ⌘⇧P in Firefox. Chrome uses ⌘⌥Right and ⌘⌥Left for next and previous tabs. Safari and Firefox keep their native Ctrl+Tab and Ctrl+Shift+Tab behavior, including Firefox’s tab order preference.
 
 ## Set up one application
 

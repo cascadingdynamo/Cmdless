@@ -102,20 +102,89 @@ import CoreGraphics
         check(plan().resolve(Chord(16,1)) == .send(Chord(6,10)))
         check(plan().resolve(Chord(115,3)) == .send(Chord(126,10)))
         check(plan(editor,.unknown).resolve(Chord(115)) == nil)
+        let matchStyle = Chord(9,3)
+        check(plan().resolve(matchStyle) == .send(Chord(9,14)))
+        check(plan(Rule.safari).resolve(matchStyle) == .send(Chord(9,14)))
+        for browser in [Rule.chrome, Rule.firefox] {
+            check(plan(browser).resolve(matchStyle) == .send(Chord(9,10)))
+            check(plan(browser).resolve(Chord(9,1)) == .send(Chord(9,8)))
+        }
+        check(plan().resolve(Chord(7,1)) == .send(Chord(7,8)))
+        check(plan(Rule.finder,.text).resolve(Chord(7,1)) == .send(Chord(7,8)))
+        check(plan(Rule.finder,.text).resolve(matchStyle) == .send(Chord(9,14)))
+        for focus in [Focus.unknown,.folder,.other,.protected] {
+            check(plan(Rule.finder,focus).resolve(matchStyle) == nil)
+            check(plan(Rule.finder,focus).resolve(Chord(7,1)) == nil)
+        }
+        check(plan(Rule.finder,.folder).resolve(Chord(9,1)) == .send(Chord(9,8)))
+        check(plan(Rule.finder,.folder).resolve(Chord(9,12)) == nil)
+        check(plan().resolve(Chord(9,10)) == nil)
+        check(plan().resolve(Chord(9,14)) == nil)
+        check(!plan().canRepeat(matchStyle))
+        var customPaste = Settings()
+        customPaste.global.enabled["editing.9.3"] = false
+        check(Plan(customPaste,app:editor,focus:.text).resolve(matchStyle) == nil)
+        check(Plan(customPaste,app:editor,focus:.text).resolve(Chord(9,1)) == .send(Chord(9,8)))
+        customPaste.apps[editor] = Profile(mode:.custom,rules:Overrides(enabled:["editing.9.3":true],targets:["editing.9.3":Chord(9,10)]))
+        let pasted = Settings.decode(try JSONEncoder().encode(customPaste))!
+        check(Plan(pasted,app:editor,focus:.text).resolve(matchStyle) == .send(Chord(9,10)))
         check(plan(Rule.finder).resolve(Chord(117)) == nil)
         check(plan(Rule.finder,.selection).resolve(Chord(117)) == .send(Chord(51,8)))
-        check(plan(Rule.finder,.selection).resolve(Chord(7,1)) == nil)
+        check(plan(Rule.finder,.selection).resolve(Chord(7,1)) == .send(Chord(8,8)))
         for id in Rule.browsers {
-            check(plan(id).resolve(Chord(48,1)) == nil)
-            check(plan(id).resolve(Chord(48,3)) == nil)
+            check(plan(id).resolve(Chord(48,1)) == (id == Rule.chrome ? .send(Chord(124,12)) : nil))
+            check(plan(id).resolve(Chord(48,3)) == (id == Rule.chrome ? .send(Chord(123,12)) : nil))
+            check(plan(id).resolve(Chord(45,3)) == .send(Chord(id == Rule.firefox ? 35 : 45,10)))
+            check(plan(id).resolve(Chord(96)) == .send(Chord(15,8)))
             check(plan(id).resolve(Chord(123,4)) == nil)
         }
         check(plan(Rule.safari).resolve(Chord(38,1)) == .send(Chord(37,12)))
         check(plan(Rule.firefox).resolve(Chord(4,1)) == .send(Chord(4,10)))
         check(plan(Rule.chrome).resolve(Chord(38,1)) == .send(Chord(38,10)))
+        check(plan().resolve(Chord(114,1)) == .send(Chord(8,8)))
+        check(plan().resolve(Chord(114,2)) == .send(Chord(9,8)))
+        check(plan().resolve(Chord(117,2)) == .send(Chord(7,8)))
+        check(plan(editor,.unknown).resolve(Chord(117,2)) == nil)
+        check(plan(Rule.finder,.selection).resolve(Chord(117,2)) == nil)
+        check(plan(Rule.finder,.selection).resolve(Chord(36,4)) == .send(Chord(34,8)))
+        check(plan(Rule.finder,.folder).resolve(Chord(36,4)) == nil)
+        check(plan(Rule.finder,.selection).fileCut == Chord(7,1))
+        check(plan(Rule.finder,.selection).filePaste == Chord(9,1))
+        check(plan(Rule.finder,.folder).moveHere == Chord(9,12))
+        check(plan(Rule.finder,.text).fileCut == nil)
+        check(plan(Rule.finder,.text).moveHere == nil)
+        check(plan(Rule.finder,.unknown).moveHere == nil)
+        var noPaste = Settings()
+        noPaste.global.enabled["editing.9.1"] = false
+        check(Plan(noPaste,app:Rule.finder,focus:.selection).fileCut == nil)
+        var cut = FinderCut()
+        cut.begin(count:10,now:0)
+        cut.observe(count:10,files:true,now:0.01)
+        check(!cut.pending)
+        cut.observe(count:11,files:true,now:0.1)
+        check(cut.pending && cut.consume(count:11,now:1))
+        check(!cut.consume(count:11,now:2))
+        for (count,files,time) in [(10,true,1.0),(11,false,0.1),(12,true,0.1),(11,true,0.7)] {
+            cut.begin(count:10,now:0)
+            cut.observe(count:count,files:files,now:time)
+            check(!cut.tracking && !cut.consume(count:count,now:time))
+        }
+        for mode in 0...3 {
+            cut.begin(count:10,now:0)
+            cut.observe(count:11,files:true,now:0.1)
+            if mode == 0 { cut.cancel() }
+            if mode == 1 { cut.observe(count:12,files:true,now:1) }
+            check(!cut.consume(count:mode == 2 ? 12 : 11,now:mode == 3 ? 121 : 1))
+        }
         check(plan().resolve(s.emergency) == .pause)
         s.global.categories[Category.system.key] = true
         check(plan().resolve(Chord(37,8)) == .send(Chord(12,9)))
+        check(plan().resolve(Chord(53,3)) == nil && plan().resolve(Chord(34,8)) == nil)
+        s.global.enabled["system.53.3"] = true
+        s.global.enabled["system.34.8"] = true
+        check(plan().resolve(Chord(53,3)) == .activityMonitor)
+        check(plan().resolve(Chord(34,8)) == .systemSettings)
+        check(plan("com.apple.Terminal").resolve(Chord(53,3)) == nil)
         s.global.categories[Category.standard.key] = false
         s.global.enabled["editing.8.1"] = false
         check(plan().resolve(Chord(8,1)) == nil)
@@ -191,6 +260,12 @@ import CoreGraphics
             ("control shift left arrow","Select to previous word"),("⌃→","Move to next word")] {
             check(search(query).contains(title))
         }
+        check(search("plain text").contains("Paste and Match Style"))
+        check(search("task manager").contains("Activity Monitor"))
+        check(search("incognito").contains("New private window"))
+        check(search("Alt+Enter").contains("Get Info"))
+        check(search("Ctrl+Ins").contains("Copy (Insert)"))
+        check(search("Ctrl+Shift+Escape").contains("Activity Monitor"))
         check(search("Ctrl++").count == 2)
         check(search("Ctrl+C") == ["Copy"])
         check(search("ctrl+left").count == 1)
@@ -286,7 +361,7 @@ import CoreGraphics
         check(plan().resolve(Chord(8,1)) == nil)
         check(plan().resolve(Chord(9,1)) == .send(Chord(9,10)))
         check(plan(Rule.safari).resolve(Chord(38,1)) == .send(Chord(37,12)))
-        check(plan(Rule.finder,.selection).resolve(Chord(7,1)) == nil)
+        check(plan(Rule.finder,.selection).resolve(Chord(7,1)) == .send(Chord(8,8)))
         check(s.global.targets.isEmpty)
         try check(roundTrip() != nil)
         var recovery = Recovery()

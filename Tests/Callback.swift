@@ -118,6 +118,11 @@ import Carbon
         verify(8,1,output:copy)
         verify(8,7,.keyUp,output:copy)
         monitor.voiceOver = false
+        verify(9,3,output:Chord(9,14))
+        verify(9,3,held:true,swallow:true)
+        verify(9,0,.keyUp,output:Chord(9,14))
+        verify(9,10)
+        verify(9,10,.keyUp)
         verify(8,1,.keyUp) // Unpaired release
         verify(8,1,source:99)
         verify(8,8) // Native Command shortcut
@@ -137,6 +142,45 @@ import Carbon
         verify(8,0,.keyUp,output:copy)
         verify(8,1) // Inactive front owner
         monitor.prepareBenchmark(front)
+        var countToken = 5, fileTypes = true
+        func finder(_ focus:Focus) {
+            monitor.prepareFileTest(focus,count:{countToken},files:{fileTypes})
+        }
+        func startCut() {
+            finder(.selection)
+            verify(7,1,output:copy)
+            verify(7,0,.keyUp,output:copy)
+            countToken += 1
+            monitor.observeTestCopy()
+            precondition(monitor.cutPending == fileTypes)
+            finder(.folder)
+        }
+        func ctrlV(_ expected:Chord) {
+            verify(9,1,output:expected)
+            verify(9,1,held:true,swallow:true)
+            verify(9,0,.keyUp,output:expected)
+            precondition(!monitor.cutPending)
+        }
+        startCut()
+        ctrlV(Chord(9,12))
+        ctrlV(paste)
+        startCut()
+        verify(53,0)
+        ctrlV(paste)
+        startCut()
+        countToken += 1
+        ctrlV(paste)
+        startCut()
+        finder(.unknown)
+        ctrlV(paste)
+        startCut()
+        verify(8,1,output:copy)
+        verify(8,0,.keyUp,output:copy)
+        ctrlV(paste)
+        fileTypes = false
+        startCut()
+        ctrlV(paste)
+        monitor.finishFileTest(front)
         verify(8,1,output:copy)
         monitor.update(Settings(enabled:false))
         verify(8,1,held:true,swallow:true)

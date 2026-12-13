@@ -34,10 +34,18 @@ If Cmdless is missing from Accessibility, choose **Show Cmdless in Finder** from
 | Action | Press | Where it works |
 | --- | --- | --- |
 | Copy, paste, cut | Ctrl+C, Ctrl+V, Ctrl+X | Editing controls |
+| Paste and match style | Ctrl+Shift+V | Apps that support matching formatting or plain-text paste |
+| Copy or paste with Insert | Ctrl+Insert, Shift+Insert | Keyboards that report Insert to macOS |
+| Cut selected text | Shift+Delete | Recognized text fields with forward Delete |
 | Undo and redo | Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z | Apps with native undo and redo |
 | Move by word | Ctrl+← or Ctrl+→ | Recognized text fields. Add Shift to select |
 | Go to the start or end of a line | Home or End | Recognized text fields |
 | Reopen a tab | Ctrl+Shift+T | Safari, Chrome and Firefox |
+| Open a private window | Ctrl+Shift+N | Safari, Chrome and Firefox |
+| Reload a page | F5 | Safari, Chrome and Firefox |
+| Next or previous tab | Ctrl+Tab, Ctrl+Shift+Tab | Native in Safari and Firefox, translated in Chrome |
+| Get Info | Alt+Enter | Selected Finder items |
+| Move files | Ctrl+X, then Ctrl+V | Supported Finder views. Wait for the scissors icon |
 | Rename a file | F2 | Supported Finder views with a selection |
 | Open Spotlight | Tap Win alone | Optional in General |
 
@@ -47,7 +55,7 @@ Search **Shortcuts** by action or key combination. In **Applications**, choose *
 
 ## Privacy and updates
 
-Cmdless needs Accessibility to translate key events and identify the focused control. It does not record typed text, inspect the clipboard or send analytics. Preferences and app profiles stay on your Mac.
+Cmdless needs Accessibility to translate key events and identify the focused control. For a Finder cut, Cmdless checks the clipboard change count and whether file URLs are available. It never reads the URLs, records typed text or sends analytics. Preferences and app profiles stay on your Mac.
 
 **About → Check for Updates** contacts GitHub only when you ask. You choose whether to download and install a release.
 

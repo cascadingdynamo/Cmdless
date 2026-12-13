@@ -3,6 +3,44 @@ import Carbon
 
 final class Monitor {
     private var engine = Engine()
+    private var cut = FinderCut() {
+        didSet {
+            if oldValue.pending != cut.pending {
+                DispatchQueue.main.async { [weak self] in self?.cutChanged() }
+            }
+        }
+    }
+    var cutChanged: () -> Void = {}
+    var cutPending: Bool { cut.pending }
+    private var cutGeneration = 0
+    private var clipboardCount: () -> Int = { NSPasteboard.general.changeCount }
+    private var clipboardHasFiles: () -> Bool = {
+        NSPasteboard.general.availableType(from:[.fileURL]) != nil
+    }
+    func cancelCut() {
+        guard cut.tracking else { return }
+        cutGeneration &+= 1
+        cut.cancel()
+    }
+    private func checkCut() {
+        guard cut.tracking else { return }
+        guard context.current, context.id == Rule.finder, context.focus != .protected,
+              !IsSecureEventInputEnabled() else { cancelCut(); return }
+        let count = clipboardCount()
+        cut.observe(count:count,files:clipboardHasFiles(),now:ProcessInfo.processInfo.systemUptime)
+    }
+    private func startCut() {
+        cutGeneration &+= 1
+        let generation = cutGeneration
+        cut.begin(count:clipboardCount(),now:ProcessInfo.processInfo.systemUptime)
+        // Finder receives the translated copy only after this callback returns.
+        for delay in [45,120,280,520,650] {
+            DispatchQueue.main.asyncAfter(deadline:.now() + .milliseconds(delay)) { [weak self] in
+                guard let self, self.cutGeneration == generation, !self.cut.pending else { return }
+                self.checkCut()
+            }
+        }
+    }
     private var spotlight = SpotlightTap()
     private var pendingLaunch: DispatchWorkItem?
     private var launchStatus: String?
@@ -36,6 +74,7 @@ final class Monitor {
     var refreshLayout: () -> Void = {}
     func applyLayout(_ next:KeyLayout) {
         guard next != layout else { return }
+        cancelCut()
         layout = next
         context.layoutChanged()
         compile(settingsChanged:true)
@@ -65,6 +104,7 @@ final class Monitor {
         timer = tick
     }
     func update(_ value: Settings) {
+        cancelCut()
         cancelLaunch()
         spotlight.cancel()
         settings = value
@@ -83,6 +123,7 @@ final class Monitor {
             Plan(settings,app:context.id,focus:context.focus,game:context.game,layout:layout)
     }
     @objc private func active() {
+        cancelCut()
         context.activate(NSWorkspace.shared.frontmostApplication)
         schedulePoll()
         if tap != nil && fallback.emergency != nil { context.refresh() }
@@ -111,6 +152,7 @@ final class Monitor {
 
     func refreshStatus() { check() }
     private func check() {
+        checkCut()
         nextCheck = ProcessInfo.processInfo.systemUptime + 1
         defer { schedulePoll() }
         trusted = AXIsProcessTrusted()
@@ -166,6 +208,7 @@ final class Monitor {
         CGEvent.tapEnable(tap:port,enable:true)
     }
     func stop() {
+        cancelCut()
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(),source,.commonModes) }
         if let tap { CFMachPortInvalidate(tap) }
         source = nil
@@ -228,6 +271,7 @@ final class Monitor {
         }
         if tracksModifiers { spotlight.cancel() }
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            cancelCut()
             spotlight = SpotlightTap()
             if type == .tapDisabledByUserInput {
                 pausedImmediately = true
@@ -244,7 +288,7 @@ final class Monitor {
         guard type == .keyDown || type == .keyUp else { return true }
         // A release with no translated key held cannot affect our state.
         if type == .keyUp && !engine.hasHeld { return true }
-        guard !(recordingPause && context.id == Bundle.main.bundleIdentifier), !IsSecureEventInputEnabled(), context.focus != .protected else { engine.reset(); return true }
+        guard !(recordingPause && context.id == Bundle.main.bundleIdentifier), !IsSecureEventInputEnabled(), context.focus != .protected else { cancelCut(); engine.reset(); return true }
         let down = type == .keyDown
         // Only validate foreground ownership for a mapped press, a held
         // repeat or Finder selection expiry. Plain typing avoids Launch Services.
@@ -256,6 +300,13 @@ final class Monitor {
         let eligible = down && !readerChord && !pausedImmediately && rules.emergency != nil
         let finder = eligible && context.id == Rule.finder
         let finderActive = finder && context.current
+        if cut.tracking && down {
+            let input = Chord(event)
+            let otherPaste = input.key == 9 && input != rules.filePaste
+            if !finderActive || input.key == 53 || otherPaste ||
+                (input.key == 8 && input.mods & 9 != 0) || input.key == 114 ||
+                (context.fresh && context.focus == .text) { cancelCut() }
+        }
         let result = engine.handle(event,down:down,activation:context.activation,
             repeatAction:{ original,current,action in
                 guard eligible, finder ? finderActive : self.context.current else { return .suppress }
@@ -263,6 +314,16 @@ final class Monitor {
             }, resolve:{ chord in
                 guard eligible, let action = rules.resolve(chord),
                       finder ? finderActive : self.context.current else { return nil }
+                if finderActive {
+                    if chord == rules.fileCut {
+                        self.startCut()
+                    } else if self.cut.tracking, chord == rules.filePaste, let move = rules.moveHere {
+                        // Only the first eligible physical paste can consume this copy.
+                        if self.cut.consume(count:self.clipboardCount(),now:ProcessInfo.processInfo.systemUptime) {
+                            return .send(move)
+                        }
+                    }
+                }
                 return action
             })
         if finderActive && event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
@@ -276,6 +337,13 @@ final class Monitor {
             if down && event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
                 pausedImmediately = true
                 DispatchQueue.main.async { self.pause() }
+            }
+            return false
+        case .activityMonitor, .systemSettings:
+            if down && event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+                let path = result == .activityMonitor ? "/System/Applications/Utilities/Activity Monitor.app" :
+                    "/System/Applications/System Settings.app"
+                DispatchQueue.main.async { NSWorkspace.shared.open(URL(fileURLWithPath:path)) }
             }
             return false
         case .finder:
@@ -295,6 +363,19 @@ extension Monitor {
         context.activate(front)
         fallback = Plan(Settings(),app:"com.apple.TextEdit",focus:.unknown)
         plan = fallback
+    }
+    func prepareFileTest(_ focus:Focus, count:@escaping () -> Int, files:@escaping () -> Bool) {
+        context.setBenchmarkID(Rule.finder)
+        clipboardCount = count
+        clipboardHasFiles = files
+        fallback = Plan(Settings(),app:Rule.finder,focus:focus)
+        plan = fallback
+    }
+    func observeTestCopy() { checkCut() }
+    func finishFileTest(_ front:NSRunningApplication) {
+        cancelCut()
+        context.setBenchmarkID(front.bundleIdentifier ?? "")
+        prepareBenchmark(front)
     }
     func configureTestTap(_ side:SpotlightKey?,action:@escaping () -> Void) {
         tracksModifiers = side != nil

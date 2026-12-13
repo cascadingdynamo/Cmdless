@@ -22,11 +22,26 @@ struct Rule: Identifiable {
     // Inputs are fixed. Persistence never depends on the displayed shortcut name.
     var id: String { "\(group.key).\(input.key).\(input.mods)" }
     var editable: Bool { group != .files && group != .system && input != Chord(12,1) }
-    var requiresSelection: Bool { group == .files && [120,117,36,76].contains(input.key) }
+    var isFileCut: Bool { group == .files && input == Chord(7,1) }
+    var requiresSelection: Bool { isFileCut || (group == .files && [120,117,36,76].contains(input.key)) }
+    var aliases: [String] {
+        switch id {
+        case "editing.9.3": return ["plain text","paste without formatting","unformatted paste"]
+        case "finder.7.1": return ["cut files","move files","move item here"]
+        case "finder.36.4": return ["properties","file info"]
+        case "browser.45.3": return ["incognito","inprivate","private browsing"]
+        case "browser.96.0", "browser.15.1": return ["refresh"]
+        case "system.53.3": return ["task manager","processes"]
+        case "system.34.8": return ["preferences","control panel"]
+        default: return []
+        }
+    }
 
+    static let inputOnly: Set<Int> = [48,53,96,114]
     func accepts(_ c: Chord) -> Bool {
         guard editable, Chord.names[c.key] != nil, Settings.allowedMods.contains(c.mods) else { return false }
         // Prevent alternate paths to Quit, locking, Trash, Delete Immediately and Empty Trash.
+        if Self.inputOnly.contains(c.key) { return false }
         if c.key == 12 && c.mods & 8 != 0 { return false }
         if [51,117].contains(c.key) { return group == .text && c.mods == 4 }
         return true
@@ -40,7 +55,8 @@ struct Rule: Identifiable {
         guard applies(to:app) else { return false }
         if query.empty || query.matches(input) { return true }
         if !query.text.isEmpty && (Chord.normalized(title).contains(query.text) ||
-                                   Chord.normalized(group.rawValue).contains(query.text)) { return true }
+                                   Chord.normalized(group.rawValue).contains(query.text) ||
+                                   (query.key != "+" && aliases.contains { Chord.normalized($0).contains(query.text) })) { return true }
         if case .send(let chord) = destination(app:app,global:global,local:local) {
             return query.matches(chord)
         }
@@ -76,6 +92,12 @@ struct Rule: Identifiable {
                            (3,"Find"),(45,"New"),(31,"Open"),(35,"Print"),(13,"Close"),(12,"Quit")] {
             add(.standard,name,key,1,key,8,enabled:key != 12)
         }
+        // Let the destination app paste using its own formatting rules.
+        add(.standard,"Paste and Match Style",9,3,9,14,
+            variants:[chrome:Chord(9,10),firefox:Chord(9,10)])
+        add(.standard,"Copy (Insert)",114,1,8,8)
+        add(.standard,"Paste (Insert)",114,2,9,8)
+        add(.standard,"Cut text (Delete)",117,2,7,8)
         add(.standard,"Redo",16,1,6,10)
         add(.standard,"Alternative redo",6,3,6,10)
         add(.standard,"Save as",1,3,1,10)
@@ -93,6 +115,11 @@ struct Rule: Identifiable {
                            (24,"Zoom in"),(27,"Zoom out"),(29,"Reset zoom")] {
             add(.browser,name,key,1,key,8)
         }
+        add(.browser,"New private window",45,3,45,10,variants:[firefox:Chord(35,10)])
+        add(.browser,"Refresh page",96,0,15,8)
+        // Safari and Firefox implement Control-Tab natively, including Firefox MRU.
+        add(.browser,"Next tab",48,1,124,12,variants:[safari:Chord(48,1),firefox:Chord(48,1)])
+        add(.browser,"Previous tab",48,3,123,12,variants:[safari:Chord(48,3),firefox:Chord(48,3)])
         add(.browser,"Zoom in (+)",24,3,24,10)
         add(.browser,"Reopen tab",17,3,17,10)
         add(.browser,"Reload without cache",15,3,15,10,variants:[safari:Chord(15,12)])
@@ -105,6 +132,8 @@ struct Rule: Identifiable {
             add(group,group.rawValue+" back",123,4,33,8)
             add(group,group.rawValue+" forward",124,4,30,8)
         }
+        add(.files,"Cut files",7,1,8,8)
+        add(.files,"Get Info",36,4,34,8)
         add(.files,"Rename",120,0,36,0)
         add(.files,"Move to Trash",117,0,51,8)
         add(.files,"Open selection",36,0,31,8)
@@ -116,6 +145,10 @@ struct Rule: Identifiable {
         add(.system,"Show desktop",2,8,103,0)
         add(.system,"Region to clipboard",1,10,21,11)
         add(.system,"Screen to clipboard (F14)",107,0,20,11,enabled:false)
+        rules.append(Rule(title:"Activity Monitor",group:.system,input:Chord(53,3),
+                          output:.activityMonitor,enabled:false,variants:[:]))
+        rules.append(Rule(title:"System Settings",group:.system,input:Chord(34,8),
+                          output:.systemSettings,enabled:false,variants:[:]))
         return rules
     }()
 }
@@ -263,6 +296,9 @@ struct Plan {
     private var actions: [Chord:Action] = [:]
     private var repeatable = Set<Chord>()
     let emergency: Chord?
+    private(set) var fileCut: Chord?
+    private(set) var filePaste: Chord?
+    private(set) var moveHere: Chord?
     init(_ s: Settings, app: String, focus: Focus, game: Bool = false, layout:KeyLayout = .us) {
         let p = s.profile(app,game:game)
         guard s.enabled, !s.paused, !app.isEmpty, focus != .protected,
@@ -276,7 +312,9 @@ struct Plan {
                   local.enabled[rule.id] ?? s.global.enabled[rule.id] ?? rule.enabled else { continue }
             switch rule.group {
             case .standard:
-                if app == Rule.finder && rule.input == Chord(7,1) && focus != .text { continue }
+                if rule.input == Chord(117,2) && focus != .text { continue }
+                if app == Rule.finder && focus != .text &&
+                    (rule.input == Chord(7,1) || rule.input == Chord(9,3)) { continue }
             case .text:
                 guard focus == .text && app != Rule.finder else { continue }
             case .browser:
@@ -288,6 +326,8 @@ struct Plan {
             }
             guard let input = layout.resolve(rule.input), input != emergency,
                   let action = layout.output(rule,app:app,global:s.global,local:local) else { continue }
+            if rule.group == .browser && input.key == 48 && action == .send(input) { continue }
+            if rule.isFileCut { fileCut = input }
             if actions[input] != nil { collisions.insert(input) }
             if rule.group == .text && action == rule.output { repeatable.insert(input) }
             actions[input] = action
@@ -295,6 +335,15 @@ struct Plan {
         for input in collisions {
             actions[input] = nil
             repeatable.remove(input)
+        }
+        if app == Rule.finder, focus == .folder || focus == .selection,
+           let paste = layout.resolve(Chord(9,1)), let native = layout.resolve(Chord(9,8)),
+           actions[paste] == .send(native), let move = layout.resolve(Chord(9,12)) {
+            filePaste = paste
+            moveHere = move
+        } else if let cut = fileCut {
+            actions[cut] = nil
+            fileCut = nil
         }
     }
     // A held navigation key may change modifiers, never its physical output key.

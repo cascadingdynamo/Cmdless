@@ -23,17 +23,26 @@ import CoreGraphics
             return
         }
         let editor = "com.apple.TextEdit"
+        var baseline = Settings()
+        if Rule.all.contains(where:{ $0.id == "finder.7.1" }) {
+            baseline.global.enabled["finder.7.1"] = false
+            baseline.global.enabled["browser.45.3"] = false
+        }
         let plans = [(editor,Focus.text),(editor,.unknown),(Rule.finder,.folder),
                      (Rule.finder,.selection),(Rule.chrome,.other),(Rule.safari,.text),
                      (Rule.firefox,.other),("com.apple.Terminal",.other),(editor,.protected)]
-            .map { Plan(Settings(),app:$0.0,focus:$0.1) }
+            .map { Plan(baseline,app:$0.0,focus:$0.1) }
         var state:UInt64 = 0x054
         func next(_ n:Int) -> Int {
             state = state &* 6364136223846793005 &+ 1442695040888963407
             return Int(state >> 32) % n
         }
         var engine = Engine()
-        let inputs = Rule.all.map(\.input) + [Settings().emergency,Chord(8,8),Chord(7)]
+        // Keep the 0.5.4 input pool stable. New shortcuts have dedicated tests.
+        let additions = ["editing.9.3","editing.114.1","editing.114.2","editing.117.2",
+                         "browser.45.3","browser.96.0","browser.48.1","browser.48.3",
+                         "finder.7.1","finder.36.4","system.53.3","system.34.8"]
+        let inputs = Rule.all.filter { !additions.contains($0.id) }.map(\.input) + [Settings().emergency,Chord(8,8),Chord(7)]
         var activation = 0
         let event = CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:true)!
         func step(_ input:Chord,_ down:Bool,_ repeating:Bool = false) {
@@ -54,6 +63,7 @@ import CoreGraphics
             case .pause: print("pause",engine.hasHeld)
             case .suppress: print("suppress",engine.hasHeld)
             case nil: print("pass",engine.hasHeld)
+            default: preconditionFailure("Unexpected action for baseline input")
             }
         }
         for _ in 0..<20_000 {

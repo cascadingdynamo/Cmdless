@@ -189,3 +189,15 @@ final class Context {
 func isGameBundle(_ url:URL?) -> Bool {
     url.flatMap { Bundle(url:$0)?.object(forInfoDictionaryKey:"LSApplicationCategoryType") as? String }?.contains("games") == true
 }
+
+#if BENCHMARK
+extension Context {
+    // Keep the actual front process for the ownership guard. Fake the app ID
+    // only during a synchronous event sequence with no posted input.
+    func setBenchmarkID(_ value:String) {
+        generation &+= 1
+        updated = 0
+        id = value
+    }
+}
+#endif

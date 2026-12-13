@@ -76,6 +76,7 @@ final class Model: ObservableObject {
         inputObserver = DistributedNotificationCenter.default().addObserver(forName:name,object:nil,queue:.main) {
             [weak self] _ in self?.monitor.refreshLayout()
         }
+        monitor.cutChanged = { [weak self] in self?.refresh() }
         monitor.pause = { [weak self] in self?.settings.beginPause(.manual) }
         monitor.deadlineReached = { [weak self] in
             guard let self else { return }
@@ -263,15 +264,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             item = entry
             displayedLogo = nil
         }
-        let logo: MenuLogo = model.live ? .active :
+        let logo: MenuLogo = model.monitor.cutPending ? .cut : model.live ? .active :
             model.settings.paused || !model.settings.enabled ? .paused :
             model.status == "Passing through" || model.status == "Secure Input" ? .bypass : .unavailable
         if displayedLogo != logo {
             item?.button?.image = logo.image
             displayedLogo = logo
         }
-        item?.button?.setAccessibilityLabel("Cmdless, "+model.pauseDescription)
-        item?.button?.toolTip = "Cmdless · "+model.pauseDescription
+        let state = model.monitor.cutPending ? "Finder cut pending. Press Control V to move or Escape to cancel." : model.pauseDescription
+        item?.button?.setAccessibilityLabel("Cmdless, "+state)
+        item?.button?.toolTip = "Cmdless · "+state
     }
     // AppKit may supply a gear for Settings. Keep the status menu text-only
     // without changing the status button artwork or keyboard equivalents.
@@ -296,7 +298,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let name = front?.localizedName ?? "current app"
         let excluded = model.status == "Passing through"
         add(model.live ? "Active in "+name : excluded ? "Passing through in "+name : model.pauseDescription,nil)
-        if excluded { add("Native shortcuts preserved",nil) }
+        if model.monitor.cutPending {
+            add("Finder cut pending · Ctrl+V to move",nil)
+            add("Cancel Cut",#selector(cancelCut))
+        }
         if model.needsRecovery {
             add("Review Saved Settings…",#selector(openSettings))
             menu.addItem(.separator())
@@ -387,6 +392,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc func pauseManually() { model.settings.beginPause(.manual) }
     @objc func resume() { model.settings.resume() }
     @objc func toggleApp() { model.toggleApp(currentID,game:currentGame) }
+    @objc func cancelCut() { model.monitor.cancelCut() }
     @objc func revealApp() { NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL]) }
     @objc func requestPermission() { model.requestAccess() }
     @objc func permission() { model.permissions() }

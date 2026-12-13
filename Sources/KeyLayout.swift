@@ -89,7 +89,7 @@ struct KeyLayout: Equatable {
 
     // Non-printing keys keep their virtual codes. Shift for a symbol belongs
     // to the layout, while Shift for actions such as redo belongs to the rule.
-    private func printable(_ key:Int) -> Bool { key <= 50 && key != 36 }
+    private func printable(_ key:Int) -> Bool { key <= 50 && key != 36 && key != 48 }
     func resolve(_ chord:Chord) -> Chord? {
         guard printable(chord.key) else { return chord }
         if limited { return nil }

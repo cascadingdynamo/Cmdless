@@ -13,7 +13,7 @@ Scripts/build.sh
 Scripts/verify.sh
 ```
 
-The optimized build targets the host architecture. Version and build number come from Info.plist. For 1.0.0 on Apple silicon, the outputs are `build/1.0.0/Cmdless.app` and `build/Cmdless-1.0.0-arm64.zip`. Quit an older copy before launching the new one. Local builds are ad-hoc signed and can require fresh Accessibility permission.
+The optimized build targets the host architecture. Version and build number come from Info.plist. For 1.1.0 on Apple silicon, the outputs are `build/1.1.0/Cmdless.app` and `build/Cmdless-1.1.0-arm64.zip`. Quit an older copy before launching the new one. Local builds are ad-hoc signed and can require fresh Accessibility permission.
 
 ## Regression checks
 
@@ -41,12 +41,12 @@ Compare three runs per scenario. Report the median physical footprint, RSS, perc
 ## Release process
 
 1. Update CFBundleShortVersionString and increment CFBundleVersion. Include CmdlessPreview only for numbered prereleases.
-2. Run the local checks, inspect the extracted app, and wait for CI on the exact commit. Use a tag such as `v1.0.0`. Upload the verified archive and identify its architecture and signing status.
+2. Run the local checks, inspect the extracted app, and wait for CI on the exact commit. Use a tag such as `v1.1.0`. Upload the verified archive and identify its architecture and signing status.
 3. After publishing, check the live update path with the packaged Info.plist. This is a separate network test.
 
 ```sh
 swiftc Sources/Updates.swift Tests/ReleaseCheck.swift -o build/release-check
-build/release-check build/1.0.0/Cmdless.app/Contents/Info.plist
+build/release-check build/1.1.0/Cmdless.app/Contents/Info.plist
 ```
 
 Pass the previous app’s Info.plist as a second argument to verify the upgrade path as well.

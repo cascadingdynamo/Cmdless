@@ -178,7 +178,7 @@ struct Preferences: View {
                         ForEach(LayoutMode.allCases,id:\.self) { Text($0.rawValue).tag($0) }
                     }.labelsHidden()
                 }
-                settingRow("Tap Win for Spotlight","Also applies to Command. Sends Command-Space on a quick tap alone.") {
+                settingRow("Tap Win for Spotlight","Requires ⌘Space to be enabled for Spotlight.") {
                     Picker("Tap Win for Spotlight",selection:$model.settings.spotlightKey) {
                         Text("Off").tag(nil as SpotlightKey?)
                         ForEach(SpotlightKey.allCases,id:\.self) { Text($0.rawValue).tag(Optional($0)) }
@@ -256,8 +256,8 @@ struct Preferences: View {
                     }
                 }
             }
-            Text("No keyboard history, clipboard access, or analytics. Settings stay on this Mac.").frame(width:420)
-            Text("British, German and French layouts are in preview. Focus detection, function keys and browser commands vary by app and keyboard. Finder file cutting is unavailable.").frame(width:430)
+            Text("Finder cuts check clipboard changes and file types only. No typing history or analytics.").frame(width:420)
+            Text("British, German and French layouts are in preview. Focus detection, function keys and browser commands vary by app and keyboard.").frame(width:430)
             Button("Read Documentation") {
                 if let url = Bundle.main.url(forResource:"README",withExtension:"md") { NSWorkspace.shared.open(url) }
             }

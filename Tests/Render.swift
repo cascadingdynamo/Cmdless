@@ -54,7 +54,7 @@ import SwiftUI
             originalRect = rect
         }
         print("Update button bounds stable in all five states",originalRect!)
-        let icons = NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:480,pixelsHigh:120,bitsPerSample:8,
+        let icons = NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:MenuLogo.allCases.count*120,pixelsHigh:120,bitsPerSample:8,
             samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep:icons)

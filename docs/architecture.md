@@ -11,6 +11,12 @@
 
 A translated press retains its destination until key-up, even if the profile changes. Repeats require the same activation and an eligible default text action. Changing Shift can extend a selection. Sleep, tap loss and secure input clear held state. Two keyboards holding the same virtual key simultaneously cannot be distinguished.
 
+## Finder cut
+
+A fresh file selection and an enabled standard paste mapping allow Ctrl+X to become Finder Copy. A short series of deferred checks looks for one new pasteboard generation advertising a file URL within 600 ms. The monitor stores the generation and a two-minute deadline in memory. It does not request item contents. An eligible Ctrl+V consumes the matching generation once and translates to Option-Command-V. The engine pairs its release as usual.
+
+Escape, focus loss to another app, settings changes, tap loss and sleep cancel the operation. The existing watchdog checks expiration and clipboard ownership only during a pending cut. Finder owns all file operations.
+
 ## Spotlight
 
 Opting in adds modifier, mouse button and scroll events to the existing tap. These events pass through unchanged. A Command press arms the selected side. Other input cancels it. A release within 350 ms schedules a single check 12 ms later so macOS can process the physical release. The callback verifies the same activation, eligibility and released modifiers before posting a marked Command-Space pair. The diagnostic menu keeps only a short result in memory.

@@ -2,9 +2,13 @@ import AppKit
 
 /// A template version of the blue Control keycap, with a transparent chevron.
 enum MenuLogo: CaseIterable {
-    case active, paused, bypass, unavailable
+    case active, paused, bypass, unavailable, cut
 
     var image: NSImage {
+        if self == .cut, let scissors = NSImage(systemSymbolName:"scissors",accessibilityDescription:"Finder cut pending") {
+            scissors.isTemplate = true
+            return scissors
+        }
         let image = NSImage(size:NSSize(width:20,height:18),flipped:false) { _ in
             guard let c = NSGraphicsContext.current?.cgContext else { return false }
             c.saveGState()
@@ -25,7 +29,7 @@ enum MenuLogo: CaseIterable {
             }
             // At menu-bar size, use the full key face instead of overlapping badges.
             switch self {
-            case .active, .bypass:
+            case .active, .bypass, .cut:
                 c.setLineWidth(1.9)
                 c.move(to:CGPoint(x:6,y:7.5))
                 c.addLine(to:CGPoint(x:10,y:11.5))

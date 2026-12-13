@@ -56,7 +56,17 @@ struct RulesView: View {
     }
     func outputLabel(_ rule:Rule) -> String {
         guard available(rule) else { return "Unavailable" }
-        return target(rule).map { layout.label($0) } ?? "Finder"
+        if rule.isFileCut { return "Copy → Move" }
+        if let target = target(rule) { return layout.label(target) }
+        switch output(rule) {
+        case .activityMonitor: return "Activity Monitor"
+        case .systemSettings: return "System Settings"
+        default: return "Finder"
+        }
+    }
+    func spokenOutput(_ rule:Rule) -> String {
+        if rule.isFileCut && available(rule) { return "Copy now, then Control V to move in Finder" }
+        return target(rule).map { layout.spoken($0) } ?? outputLabel(rule)
     }
     func modified(_ rule:Rule) -> Bool {
         overrides.enabled[rule.id] != nil || overrides.targets[rule.id] != nil
@@ -69,7 +79,7 @@ struct RulesView: View {
             if filter == "Modified" && !modified(r) && overrides.categories[group.key] == nil { return false }
             if filter == "Enabled" && !(enabled(group) && checked(r) && available(r)) { return false }
             if needle.empty { return true }
-            if needle.text.isEmpty { return r.matches(needle,app:app,global:settings.global,local:overrides) }
+            if needle.text.isEmpty || needle.key == "+" { return r.matches(needle,app:app,global:settings.global,local:overrides) }
             if Chord.normalized(inputLabel(r)).contains(needle.text) ||
                 Chord.normalized(outputLabel(r)).contains(needle.text) { return true }
             return r.matches(needle,app:app,global:settings.global,local:overrides)
@@ -176,7 +186,7 @@ struct RulesView: View {
                         Text(inputLabel(rule)).accessibilityLabel(layout.resolve(rule.input).map { layout.spoken($0,windows:true) } ?? "Unavailable").foregroundStyle(enabled(rule.group) ? .primary : .secondary)
                     }.width(min:104,ideal:145)
                     TableColumn("macOS") { rule in
-                        Text(outputLabel(rule)).accessibilityLabel(available(rule) ? (target(rule).map { layout.spoken($0) } ?? "Finder") : "Unavailable, original keys pass through").foregroundStyle(enabled(rule.group) && available(rule) ? .primary : .secondary)
+                        Text(outputLabel(rule)).accessibilityLabel(available(rule) ? spokenOutput(rule) : "Unavailable, original keys pass through").foregroundStyle(enabled(rule.group) && available(rule) ? .primary : .secondary)
                             .help(available(rule) ? outputLabel(rule) : "No safe, unambiguous mapping for this layout. The original keys pass through.")
                     }.width(min:86,ideal:110)
                 }
@@ -213,6 +223,9 @@ struct RulesView: View {
                     } else if app == nil && (category == .browser || selected?.group == .browser) {
                         Text("Chrome defaults").font(.caption).foregroundStyle(.secondary)
                             .help("Safari and Firefox use their own shortcuts unless customized.")
+                    } else if app == nil, let selected, !selected.variants.isEmpty, overrides.targets[selected.id] == nil {
+                        Text("Varies by app").font(.caption).foregroundStyle(.secondary)
+                            .help("Check Applications to see the shortcut used in each app.")
                     } else if let selected {
                         Text(modified(selected) ? "Modified" : app == nil ? "Default" : "Inherited")
                             .font(.caption).foregroundStyle(.secondary)
@@ -232,7 +245,7 @@ struct RulesView: View {
             Button("Cancel",role:.cancel) {}
             Button("Enable") { overrides.categories[Category.system.key] = true }
         } message: {
-            Text("This replaces ⌘E, ⌘L, ⌘D and ⇧⌘S on every keyboard in affected apps. F14 screen capture stays optional.")
+            Text("This replaces ⌘E, ⌘L, ⌘D and ⇧⌘S on every keyboard in affected apps. Activity Monitor, System Settings and F14 screen capture have separate switches.")
         }
         .alert(app == nil ? "Restore global shortcuts?" : "Clear shortcut overrides?",isPresented:$confirm) {
             Button("Cancel",role:.cancel) {}
@@ -324,26 +337,33 @@ private struct Editor: View {
             Text(rule.title+" · "+(layout.resolve(rule.input).map { layout.label($0,windows:true) } ?? rule.input.windows)).font(.headline)
             HStack {
                 Picker("Modifiers",selection:$chord.mods) {
+                    if !Settings.allowedMods.contains(initial.mods) {
+                        Text(String(Chord(0,initial.mods).label.dropLast())+" (default)").tag(initial.mods)
+                    }
                     ForEach(Settings.allowedMods,id:\.self) { mod in
                         Text(String(Chord(0,mod).label.dropLast())).tag(mod)
                     }
                 }
                 Picker("Key",selection:$chord.key) {
-                    if Chord.names[initial.key] == nil {
+                    if Chord.names[initial.key] == nil || Rule.inputOnly.contains(initial.key) {
                         Text(layout.keyName(initial.key)+" (default)").tag(initial.key)
                     }
-                    ForEach(Chord.names.keys.sorted { layout.keyName($0) < layout.keyName($1) },id:\.self) { key in
+                    ForEach(Chord.names.keys.filter { !Rule.inputOnly.contains($0) }.sorted { layout.keyName($0) < layout.keyName($1) },id:\.self) { key in
                         Text(layout.keyName(key)).tag(key)
                     }
                 }
             }
             Text("Physical override · "+layout.label(chord)+" on "+layout.name)
                 .font(.callout).foregroundStyle(.secondary)
-            if chord != initial && (!rule.accepts(chord) || !layout.safe(chord,for:rule)) {
-                Text("This key combination is reserved or unavailable on this layout.").foregroundStyle(.orange)
-            } else if let match = conflicts.first(where:{ $0.1 == chord }) {
-                Text("Also used for "+match.0+".").foregroundStyle(.orange)
-            }
+            Group {
+                if chord != initial && (!rule.accepts(chord) || !layout.safe(chord,for:rule)) {
+                    Text("This combination is reserved or unavailable on this layout.")
+                } else if chord != initial, let match = conflicts.first(where:{ $0.1 == chord }) {
+                    let others = conflicts.filter { $0.1 == chord }.count - 1
+                    Text("Also used for "+match.0+(others > 0 ? " and "+String(others)+" more." : "."))
+                } else { Color.clear.accessibilityHidden(true) }
+            }.font(.callout).foregroundStyle(.orange)
+                .frame(maxWidth:.infinity,alignment:.leading).frame(height:32,alignment:.topLeading)
             Text(rule.variants.isEmpty ? "The active app decides what this shortcut does." :
                 "Custom outputs replace browser defaults. Reset to use the inherited shortcut for each browser.")
                 .font(.callout).foregroundStyle(.secondary)

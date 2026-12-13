@@ -9,7 +9,7 @@ struct Chord: Codable, Hashable {
         12:"Q",13:"W",14:"E",15:"R",16:"Y",17:"T",18:"1",19:"2",20:"3",21:"4",
         22:"6",23:"5",24:"=",25:"9",26:"7",27:"−",28:"8",29:"0",30:"]",31:"O",
         32:"U",33:"[",34:"I",35:"P",36:"Return",37:"L",38:"J",40:"K",45:"N",46:"M",
-        51:"Backspace",76:"Enter",103:"F11",107:"F14",111:"F12",115:"Home",117:"Delete",119:"End",
+        48:"Tab",51:"Backspace",53:"Esc",76:"Enter",96:"F5",114:"Insert",103:"F11",107:"F14",111:"F12",115:"Home",117:"Delete",119:"End",
         120:"F2",123:"←",124:"→",125:"↓",126:"↑"]
     var label: String {
         [(1,"⌃"),(2,"⇧"),(4,"⌥"),(8,"⌘")].filter { mods & $0.0 != 0 }.map(\.1).joined() + (Self.names[key] ?? "?")
@@ -31,7 +31,7 @@ struct Chord: Codable, Hashable {
     }
 }
 
-enum Action: Equatable { case send(Chord), finder, pause, suppress }
+enum Action: Equatable { case send(Chord), finder, activityMonitor, systemSettings, pause, suppress }
 
 struct Engine {
     private var held: [Int: (action: Action, activation: Int, original: Chord)] = [:]
@@ -116,6 +116,9 @@ struct ShortcutQuery {
         case "plus": key = "+"
         case "equal","equals": key = "="
         case "del": key = "delete"
+        case "ins": key = "insert"
+        case "enter": key = "return"
+        case "escape": key = "esc"
         default: key = remaining
         }
     }
@@ -183,5 +186,40 @@ struct SpotlightTap {
         }
         result = "Tap recognized"
         return true
+    }
+}
+
+
+// Keep only a generation number, never a clipboard item, path or URL.
+struct FinderCut {
+    private var initial: Int?
+    private var confirmed: Int?
+    private var deadline: TimeInterval = 0
+    var pending: Bool { confirmed != nil }
+    var tracking: Bool { initial != nil || pending }
+    mutating func cancel() { self = Self() }
+
+    mutating func begin(count:Int, now:TimeInterval) {
+        initial = count
+        confirmed = nil
+        deadline = now + 0.6
+    }
+
+    mutating func observe(count:Int, files:@autoclosure () -> Bool, now:TimeInterval) {
+        guard tracking else { return }
+        guard now < deadline else { cancel(); return }
+        if let confirmed {
+            if confirmed != count { cancel() }
+        } else if let initial, count != initial {
+            guard count == initial &+ 1, files() else { cancel(); return }
+            self.initial = nil
+            confirmed = count
+            deadline = now + 120
+        }
+    }
+
+    mutating func consume(count:Int, now:TimeInterval) -> Bool {
+        defer { cancel() }
+        return confirmed == count && now < deadline
     }
 }
