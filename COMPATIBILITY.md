@@ -1,6 +1,6 @@
 # Compatibility and verification
 
-## 0.6.0 Preview 3
+## 0.6.0 Preview 4
 
 The candidate adds opt-in Win/Command tap for Spotlight, manual preview release checks, Quick Pause naming and screen reader accommodations. Tests covered gesture timing, cancellation, side selection, simulated VoiceOver modifier handling and the unchanged engine replay. Spotlight tests use a counter instead of posting keystrokes. Actual keyboard behavior, Spotlight configuration and spoken VoiceOver output require a live check. See [the checklist](ROADMAP.md).
 

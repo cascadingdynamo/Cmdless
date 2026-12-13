@@ -342,3 +342,12 @@ struct FocusCadence {
         finder || (!local && !observed && misses < 3)
     }
 }
+
+// A new ad-hoc build may need its own macOS approval. Never prompt on a timer.
+enum AccessibilitySetup {
+    static func shouldRequest(_ settings: Settings, trusted: Bool,
+                              build: String, lastRequest: String?) -> Bool {
+        settings.onboarded && settings.enabled && !settings.paused &&
+            !trusted && !build.isEmpty && lastRequest != build
+    }
+}

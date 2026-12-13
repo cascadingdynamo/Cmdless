@@ -8,6 +8,20 @@ import CoreGraphics
         precondition(condition,"Check failed at line \(line)")
     }
     static func main() throws {
+        var setup = Settings()
+        func shouldRequest(_ trusted:Bool = false,_ last:String? = nil) -> Bool {
+            AccessibilitySetup.shouldRequest(setup,trusted:trusted,build:"15",lastRequest:last)
+        }
+        check(!shouldRequest())
+        setup.onboarded = true
+        check(shouldRequest(false,"14"))
+        check(!shouldRequest(false,"15"))
+        check(!shouldRequest(true))
+        setup.enabled = false
+        check(!shouldRequest())
+        setup.enabled = true
+        setup.paused = true
+        check(!shouldRequest())
         let page = "https://github.com/example/test/releases"
         for raw in [nil, page+"?query",page+"/latest","https://github.com.evil/example/test/releases",
                     "https://github.com/owner/../releases","http://github.com/owner/repo/releases"] {

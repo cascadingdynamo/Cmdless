@@ -81,8 +81,12 @@ struct Preferences: View {
             } else {
                 Text("Allow Accessibility so Cmdless can translate shortcuts and check which control has focus. It never saves your typing.").foregroundStyle(.secondary).frame(width:400)
                 HStack {
-                    Button("Set Up Later") { model.settings.onboarded = true }
-                    Button("Open Accessibility Settings…") { model.permissions() }.keyboardShortcut(.defaultAction)
+                    Button("Set Up Later") { model.deferSetup() }
+                    if model.requestedAccess {
+                        Button("Open Accessibility Settings…") { model.permissions() }.keyboardShortcut(.defaultAction)
+                    } else {
+                        Button("Request Access…") { model.requestAccess() }.keyboardShortcut(.defaultAction)
+                    }
                 }
             }
         }.multilineTextAlignment(.center)
@@ -116,7 +120,11 @@ struct Preferences: View {
                 }
                 Button("Resume") { model.settings.resume() }
             } else if !model.trusted {
-                Button("System Settings…") { model.permissions() }
+                if model.requestedAccess {
+                    Button("System Settings…") { model.permissions() }
+                } else {
+                    Button("Request Access…") { model.requestAccess() }
+                }
             } else if model.status.contains("Retry") {
                 Button("Retry") { model.monitor.retry() }
             } else if model.live {

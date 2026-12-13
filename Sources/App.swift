@@ -116,6 +116,30 @@ final class Model: ObservableObject {
         } catch { notice = error.localizedDescription }
         login = SMAppService.mainApp.status
     }
+    @Published private(set) var requestedAccess = false
+    private var buildNumber: String {
+        Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String ?? ""
+    }
+    func requestAccessIfNeeded() {
+        if AccessibilitySetup.shouldRequest(settings,trusted:trusted,build:buildNumber,
+            lastRequest:UserDefaults.standard.string(forKey:"accessibilityRequestBuild")) {
+            requestAccess()
+        }
+    }
+    func deferSetup() {
+        UserDefaults.standard.set(buildNumber,forKey:"accessibilityRequestBuild")
+        settings.onboarded = true
+    }
+    func requestAccess() {
+        guard !previewing else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !AXIsProcessTrusted() else { return }
+            self.requestedAccess = true
+            UserDefaults.standard.set(self.buildNumber,forKey:"accessibilityRequestBuild")
+            let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+            _ = AXIsProcessTrustedWithOptions([prompt:true] as CFDictionary)
+        }
+    }
     func permissions() {
         // Let menu tracking finish. Prompting AX while opening the pane can
         // leave the system dialog and System Settings competing for focus.
@@ -182,6 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
         model.refresh = { [weak self] in self?.updateIcon() }
         model.start()
+        model.requestAccessIfNeeded()
         // A returning user can renew trust directly from the status menu.
         // Do not materialize a SwiftUI window simply because the build changed.
         if !model.settings.onboarded || !model.settings.showIcon { openSettings() }
@@ -257,6 +282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if model.live && model.layout.limited { add("Limited shortcuts · Unknown layout",nil) }
         if model.trusted && model.status.contains("Retry") { add("Retry",#selector(retry)) }
         if !model.trusted {
+            add("Request Accessibility Permission…",#selector(requestPermission))
             add("Open Accessibility Settings…",#selector(permission))
             add("Show Cmdless in Finder",#selector(revealApp))
         }
@@ -335,6 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc func resume() { model.settings.resume() }
     @objc func toggleApp() { model.toggleApp(currentID,game:currentGame) }
     @objc func revealApp() { NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL]) }
+    @objc func requestPermission() { model.requestAccess() }
     @objc func permission() { model.permissions() }
     @objc func quit() { NSApp.terminate(nil) }
     @objc func openSettings() {
