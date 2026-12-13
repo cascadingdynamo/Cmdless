@@ -8,9 +8,9 @@
     <key>CFBundleIconFile</key><string>Cmdless.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.6.0</string>
-    <key>CmdlessPreview</key><string>2</string>
+    <key>CmdlessPreview</key><string>3</string>
     <key>CmdlessReleasesURL</key><string>https://github.com/cascadingdynamo/Cmdless/releases</string>
-    <key>CFBundleVersion</key><string>13</string>
+    <key>CFBundleVersion</key><string>14</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>NSAccessibilityUsageDescription</key><string>Cmdless translates selected shortcuts and checks the focused control without storing your typing.</string>

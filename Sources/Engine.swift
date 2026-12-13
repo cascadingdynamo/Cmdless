@@ -142,8 +142,10 @@ enum SpotlightKey: String, Codable, CaseIterable {
 struct SpotlightTap {
     private var pending: (key:Int, timestamp:UInt64, activation:Int)?
     private var commandDown = false
+    private(set) var result = "Waiting for a tap"
     mutating func cancel() { pending = nil }
-    mutating func changed(_ event:CGEvent, side:SpotlightKey, activation:Int, eligible:Bool) -> Bool {
+    mutating func changed(_ event:CGEvent, side:SpotlightKey, activation:Int, eligible:Bool,
+                          hardwareDown: @autoclosure () -> Bool = false) -> Bool {
         let key = Int(event.getIntegerValueField(.keyboardEventKeycode))
         let flags = event.flags
         let pressed = flags.contains(.maskCommand)
@@ -151,16 +153,35 @@ struct SpotlightTap {
         commandDown = pressed
         let start = pending
         pending = nil
-        guard eligible, side.includes(key),
-              flags.intersection([.maskControl,.maskShift,.maskAlternate,.maskSecondaryFn]).isEmpty,
-              event.getIntegerValueField(.eventSourceUnixProcessID) <= 0,
-              event.getIntegerValueField(.eventSourceUserData) != Engine.marker else { return false }
+        guard key == 54 || key == 55 else { return false }
+        guard eligible else { result = "Unavailable in this context"; return false }
+        guard side.includes(key) else { result = "Other Command key"; return false }
+        guard flags.intersection([.maskControl,.maskShift,.maskAlternate,.maskSecondaryFn]).isEmpty,
+              event.getIntegerValueField(.eventSourceUserData) != Engine.marker else {
+            result = "Other modifiers"; return false
+        }
+        // Some system-delivered flags changes carry a process ID. Check the
+        // hardware state before accepting such a press, then pair its release.
         if pressed {
-            if first { pending = (key,event.timestamp,activation) }
+            guard event.getIntegerValueField(.eventSourceUnixProcessID) <= 0 ||
+                  hardwareDown() else {
+                result = "No physical press"; return false
+            }
+            if first {
+                pending = (key,event.timestamp,activation)
+                result = "Pressed"
+            }
             return false
         }
         guard let start, start.key == key, start.activation == activation,
-              event.timestamp > start.timestamp else { return false }
-        return event.timestamp - start.timestamp <= 350_000_000
+              event.timestamp > start.timestamp else {
+            if result == "Pressed" { result = "Tap interrupted" }
+            return false
+        }
+        guard event.timestamp - start.timestamp <= 350_000_000 else {
+            result = "Held too long"; return false
+        }
+        result = "Tap recognized"
+        return true
     }
 }

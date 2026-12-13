@@ -1,6 +1,6 @@
 # Cmdless roadmap
 
-## 0.6.0 Preview 2 · Personal acceptance test
+## 0.6.0 Preview 3 · Personal acceptance test
 
 The owner will decide when to call a tested build v1. This preview is for hands-on validation on the owner's Mac. Leave optional features off until their behavior is understood.
 

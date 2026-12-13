@@ -38,13 +38,13 @@ import CoreGraphics
         var tap = SpotlightTap()
         func modifier(_ key:Int,_ pressed:Bool,_ ms:UInt64, _ side:SpotlightKey = .left,
                       flags:CGEventFlags = [], active:Int = 1, eligible:Bool = true,
-                      source:Int64 = 0) -> Bool {
+                      source:Int64 = 0, hardware:Bool = false) -> Bool {
             let e = CGEvent(keyboardEventSource:nil,virtualKey:CGKeyCode(key),keyDown:pressed)!
             e.type = .flagsChanged
             e.flags = pressed ? flags.union(.maskCommand) : flags
             e.timestamp = ms * 1_000_000
             e.setIntegerValueField(.eventSourceUnixProcessID,value:source)
-            return tap.changed(e,side:side,activation:active,eligible:eligible)
+            return tap.changed(e,side:side,activation:active,eligible:eligible,hardwareDown:hardware)
         }
         for side in SpotlightKey.allCases {
             for key in [54,55] {
@@ -62,6 +62,8 @@ import CoreGraphics
         check(!modifier(55,true,1) && !modifier(55,false,28,eligible:false))
         check(!modifier(55,true,1,eligible:false) && !modifier(55,false,28))
         check(!modifier(55,true,1,source:777) && !modifier(55,false,28))
+        check(!modifier(55,true,1,source:777,hardware:true))
+        check(modifier(55,false,28,source:777))
         check(!modifier(55,true,1,.either) && !modifier(54,true,10,.either) && !modifier(54,false,19,.either))
         check(!modifier(55,true,1))
         tap.cancel()

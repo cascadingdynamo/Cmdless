@@ -117,9 +117,17 @@ final class Model: ObservableObject {
         login = SMAppService.mainApp.status
     }
     func permissions() {
-        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([key:true] as CFDictionary)
-        NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+        // Let menu tracking finish. Prompting AX while opening the pane can
+        // leave the system dialog and System Settings competing for focus.
+        DispatchQueue.main.async {
+            let pane = URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
+            if !NSWorkspace.shared.open(pane) {
+                let alert = NSAlert()
+                alert.messageText = "Open Accessibility Settings manually"
+                alert.informativeText = "In System Settings, choose Privacy & Security → Accessibility. Use + to add this copy of Cmdless."
+                alert.runModal()
+            }
+        }
     }
     func toggleApp(_ id: String, game: Bool) {
         var profile = settings.profile(id,game:game)
@@ -243,9 +251,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let excluded = model.status == "Passing through"
         add(model.live ? "Active in "+name : excluded ? "Passing through in "+name : model.pauseDescription,nil)
         if excluded { add("Native shortcuts preserved",nil) }
+        if model.settings.spotlightKey != nil && NSEvent.modifierFlags.contains(.option) {
+            add("Spotlight · " + model.monitor.spotlightStatus,nil)
+        }
         if model.live && model.layout.limited { add("Limited shortcuts · Unknown layout",nil) }
         if model.trusted && model.status.contains("Retry") { add("Retry",#selector(retry)) }
-        if !model.trusted { add("Allow Accessibility…",#selector(permission)) }
+        if !model.trusted {
+            add("Open Accessibility Settings…",#selector(permission))
+            add("Show Cmdless in Finder",#selector(revealApp))
+        }
         menu.addItem(.separator())
         if model.settings.enabled {
             if model.settings.paused {
@@ -320,6 +334,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc func pauseManually() { model.settings.beginPause(.manual) }
     @objc func resume() { model.settings.resume() }
     @objc func toggleApp() { model.toggleApp(currentID,game:currentGame) }
+    @objc func revealApp() { NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL]) }
     @objc func permission() { model.permissions() }
     @objc func quit() { NSApp.terminate(nil) }
     @objc func openSettings() {

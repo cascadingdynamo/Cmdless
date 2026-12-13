@@ -4,6 +4,16 @@ import Carbon
 final class Monitor {
     private var engine = Engine()
     private var spotlight = SpotlightTap()
+    private var pendingLaunch: DispatchWorkItem?
+    private var launchStatus: String?
+    var spotlightStatus: String { launchStatus ?? spotlight.result }
+    private func cancelLaunch() {
+        if let pendingLaunch {
+            pendingLaunch.cancel()
+            self.pendingLaunch = nil
+            launchStatus = "Tap interrupted"
+        }
+    }
     private var tracksModifiers = false
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
@@ -55,6 +65,7 @@ final class Monitor {
         timer = tick
     }
     func update(_ value: Settings) {
+        cancelLaunch()
         spotlight.cancel()
         settings = value
         pausedImmediately = value.paused
@@ -159,6 +170,7 @@ final class Monitor {
         if let tap { CFMachPortInvalidate(tap) }
         source = nil
         tap = nil
+        cancelLaunch()
         spotlight = SpotlightTap()
         engine.reset()
         context.unsubscribe()
@@ -168,8 +180,9 @@ final class Monitor {
     // Send only a marked Space pair. Never hold a synthetic modifier or
     // consume either physical Command transition.
     var showSpotlight: () -> Void = {
-        guard let down = CGEvent(keyboardEventSource:nil,virtualKey:49,keyDown:true),
-              let up = CGEvent(keyboardEventSource:nil,virtualKey:49,keyDown:false) else { return }
+        let source = CGEventSource(stateID:.hidSystemState)
+        guard let down = CGEvent(keyboardEventSource:source,virtualKey:49,keyDown:true),
+              let up = CGEvent(keyboardEventSource:source,virtualKey:49,keyDown:false) else { return }
         for event in [down,up] {
             Engine.translate(event,to:Chord(49,8))
             event.post(tap:.cghidEventTap)
@@ -185,18 +198,30 @@ final class Monitor {
     private func modifierChanged(_ event:CGEvent) {
         guard let side = settings.spotlightKey else { return }
         let activation = context.activation
-        guard spotlight.changed(event,side:side,activation:activation,eligible:spotlightAllowed && !(voiceOver && event.flags.contains(.maskAlphaShift))) else { return }
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.context.activation == activation, self.settings.spotlightKey == side,
+        if event.flags.contains(.maskCommand) { launchStatus = nil }
+        guard spotlight.changed(event,side:side,activation:activation,
+                                eligible:spotlightAllowed && !(voiceOver && event.flags.contains(.maskAlphaShift)),
+                                hardwareDown:CGEventSource.keyState(.hidSystemState,
+                                    key:CGKeyCode(truncatingIfNeeded:event.getIntegerValueField(.keyboardEventKeycode)))) else { return }
+        // Allow the physical release to reach the session before checking
+        // modifiers. Intervening input cancels this one-shot work item.
+        let launch = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.pendingLaunch = nil
+            guard self.context.activation == activation, self.settings.spotlightKey == side,
                   self.spotlightAllowed,
                   CGEventSource.flagsState(.combinedSessionState)
                     .intersection([.maskCommand,.maskShift,.maskControl,.maskAlternate,.maskSecondaryFn]).isEmpty
-                  else { return }
+                  else { self.launchStatus = "Context or modifiers changed"; return }
+            self.launchStatus = "Sent Command-Space"
             self.showSpotlight()
         }
+        pendingLaunch = launch
+        DispatchQueue.main.asyncAfter(deadline:.now() + .milliseconds(12),execute:launch)
     }
 
     private func receive(_ type: CGEventType, _ event: CGEvent) -> Bool {
+        if pendingLaunch != nil { cancelLaunch() }
         if type == .flagsChanged {
             modifierChanged(event)
             return true

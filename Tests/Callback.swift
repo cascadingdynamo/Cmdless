@@ -78,13 +78,18 @@ import Carbon
         monitor.configureTestTap(nil) { launches += 1 }
         flag(true)
         flag(false)
-        RunLoop.main.run(until:Date().addingTimeInterval(0.02))
+        RunLoop.main.run(until:Date().addingTimeInterval(0.05))
         precondition(launches == 0)
         monitor.configureTestTap(.left) { launches += 1 }
         flag(true)
         flag(false)
-        RunLoop.main.run(until:Date().addingTimeInterval(0.02))
+        RunLoop.main.run(until:Date().addingTimeInterval(0.05))
         precondition(launches == 1,"Test with a non-Finder app active and no modifiers held")
+        flag(true)
+        flag(false)
+        precondition(monitor.benchmarkEvent(.leftMouseDown,CGEvent(source:nil)!))
+        RunLoop.main.run(until:Date().addingTimeInterval(0.05))
+        precondition(launches == 1)
         for type in [CGEventType.leftMouseDown,.rightMouseDown,.otherMouseDown,.scrollWheel] {
             flag(true)
             precondition(monitor.benchmarkEvent(type,CGEvent(source:nil)!))
@@ -104,7 +109,7 @@ import Carbon
         monitor.prepareBenchmark(.current)
         flag(false)
         monitor.prepareBenchmark(front)
-        RunLoop.main.run(until:Date().addingTimeInterval(0.02))
+        RunLoop.main.run(until:Date().addingTimeInterval(0.05))
         precondition(launches == 1)
         monitor.configureTestTap(nil) { launches += 1 }
         monitor.voiceOver = true

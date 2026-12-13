@@ -1,13 +1,13 @@
 # Cmdless — Keep Control.
 
-Use familiar Windows shortcuts on a Mac without giving up native Command shortcuts. Cmdless is an offline Swift menu bar utility. [0.6.0 Preview 2](https://github.com/cascadingdynamo/Cmdless/releases/tag/v0.6.0-preview.2) is a test build for Apple silicon. The deployment target is macOS 13 because login registration uses SMAppService. Only macOS 27.2.1 on arm64 has been exercised.
+Use familiar Windows shortcuts on a Mac without giving up native Command shortcuts. Cmdless is an offline Swift menu bar utility. [0.6.0 Preview 3](https://github.com/cascadingdynamo/Cmdless/releases/tag/v0.6.0-preview.3) is a test build for Apple silicon. The deployment target is macOS 13 because login registration uses SMAppService. Only macOS 27.2.1 on arm64 has been exercised.
 
 **Testing only.** The downloadable build is ad-hoc signed and has not been notarized. macOS may block it. You can review the source and build it locally. See the [acceptance checklist](ROADMAP.md) before relying on this version.
 
 ## Install and use
 
 1. Quit any running copy of Cmdless. Expand the ZIP and drag Cmdless.app to Applications. No development tools are needed to run the compiled app.
-2. Open Cmdless. Use **Open Accessibility Settings** and allow that copy of Cmdless under System Settings → Privacy & Security → Accessibility. Accessibility lets the app change matching key events and check the focused control. If needed, remove the old Cmdless entry and add this exact copy with the + button. Check General again. Retry is available if the tap fails to start. Moving or rebuilding an ad-hoc signed copy may require renewed permission. After onboarding, the menu bar icon shows an exclamation mark when permission is missing. Choose **Allow Accessibility…** from the menu to renew access without loading Settings.
+2. Open Cmdless. Use **Open Accessibility Settings** and allow that copy of Cmdless under System Settings → Privacy & Security → Accessibility. Accessibility lets the app change matching key events and check the focused control. If needed, remove the old Cmdless entry and add this exact copy with the + button. Check General again. Retry is available if the tap fails to start. Moving or rebuilding an ad-hoc signed copy may require renewed permission. After onboarding, the menu bar icon shows an exclamation mark when permission is missing. Choose **Open Accessibility Settings…** in the menu bar. If Cmdless is missing, use **Show Cmdless in Finder** and drag the selected app into the Accessibility list.
 3. Check for **Active** in the Control keycap menu. A filled key means active, an outline means pass-through, and pause bars or an exclamation mark indicate paused or unavailable status. In TextEdit, select sample text and try Ctrl+C and Ctrl+V. Choose Pause Translation for 5 minutes, 15 minutes, 1 hour or until resumed. Resume early or choose Keep Paused Until Resumed to cancel the timer. The menu also lets you exclude the foreground app or open Settings. The default Quick Pause is **Control + Shift + Option + P** in enabled apps. Quick Pause always requires manual resume in the menu or General.
 4. Optionally turn on **Launch at login** in General. Approve in Login Items if macOS asks. If the menu icon is hidden, open Cmdless again from Applications.
 
@@ -16,6 +16,8 @@ Use familiar Windows shortcuts on a Mac without giving up native Command shortcu
 In General, choose Left, Right or Either. This is **off by default**. Quickly press and release the selected Windows key alone within 350 ms. Cmdless sends [Command-Space](https://support.apple.com/guide/mac-help/windows-keys-on-a-mac-keyboard-cpmh0152/mac), so check what that shortcut does on your Mac first. If you reassigned it to another app, that app may open instead.
 
 The same setting applies to Mac Command keys. Cmdless sees the modifier reported by macOS and cannot identify the physical Windows logo. Other keys, modifiers, mouse clicks, scrolling and app changes cancel a pending tap. Existing Command shortcuts pass through. Pausing Cmdless or disabling it for an application also disables the gesture.
+
+If a tap fails, check that Command-Space works in the same app. Hold Option while opening the Cmdless menu to see the last gesture result. This status stays in memory and contains no typed text.
 
 ## Screen readers and keyboard access
 
@@ -67,7 +69,7 @@ Scripts/render.sh
 Scripts/build.sh
 ```
 
-The build produces an optimized host-architecture app in `build/0.6.0-preview.2/Cmdless.app` and a ZIP in `build/`. Tested toolchain is Swift 6.4.2. No third-party dependencies. The package has a local ad-hoc signature. Gatekeeper may reject a downloaded copy. For general distribution, use Developer ID Application signing, hardened runtime, notarization and stapling following [Apple’s guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). The project uses the MIT license.
+The build produces an optimized host-architecture app in `build/0.6.0-preview.3/Cmdless.app` and a ZIP in `build/`. Tested toolchain is Swift 6.4.2. No third-party dependencies. The package has a local ad-hoc signature. Gatekeeper may reject a downloaded copy. For general distribution, use Developer ID Application signing, hardened runtime, notarization and stapling following [Apple’s guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). The project uses the MIT license.
 
 See [the roadmap](ROADMAP.md), [compatibility and tests](COMPATIBILITY.md) and [architecture](ARCHITECTURE.md).
 
