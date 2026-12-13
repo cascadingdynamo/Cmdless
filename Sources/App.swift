@@ -29,11 +29,13 @@ final class Model: ObservableObject {
     }
     @Published var sourceApp: String?
     private let previewing: Bool
+    private let configurationStore: UserDefaults
+    @Published private(set) var needsRecovery = false
     @Published var settings: Settings {
         didSet {
-            if previewing { return }
+            if previewing || needsRecovery { return }
             if let data = try? JSONEncoder().encode(settings) {
-                UserDefaults.standard.set(data,forKey:"configuration")
+                configurationStore.set(data,forKey:"configuration")
             }
             monitor.update(settings)
             refresh()
@@ -45,14 +47,15 @@ final class Model: ObservableObject {
     @Published var notice = ""
     @Published var login: SMAppService.Status = .notRegistered
     var refresh: () -> Void = {}
-    init(preview: Settings? = nil) {
+    init(preview: Settings? = nil, configurationStore: UserDefaults = .standard) {
+        self.configurationStore = configurationStore
         previewing = preview != nil
         if let preview { settings = preview; return }
-        if let raw = UserDefaults.standard.data(forKey:"configuration") {
-            if let value = Settings.decode(raw) { settings = value }
+        if let raw = configurationStore.object(forKey:"configuration") {
+            if let data = raw as? Data, let value = Settings.decode(data) { settings = value }
             else {
                 settings = Settings(enabled:false)
-                notice = "Invalid settings. Defaults loaded with translation off."
+                needsRecovery = true
             }
         } else { settings = Settings() }
     }
@@ -62,8 +65,9 @@ final class Model: ObservableObject {
             DispatchQueue.main.async { self?.setVoiceOver(NSWorkspace.shared.isVoiceOverEnabled) }
         }
         let defaults = UserDefaults.standard
-        chooseLayout(.initial(defaults.string(forKey:LayoutMode.preference),
-                              upgrading:defaults.data(forKey:"configuration") != nil))
+        let mode = LayoutMode.initial(defaults.string(forKey:LayoutMode.preference),
+                                      upgrading:defaults.data(forKey:"configuration") != nil)
+        if needsRecovery { reloadLayout(mode) } else { chooseLayout(mode) }
         monitor.refreshLayout = { [weak self] in
             guard let self else { return }
             self.reloadLayout(self.layout.mode)
@@ -90,6 +94,12 @@ final class Model: ObservableObject {
     var pauseDescription: String {
         guard let end = settings.pauseUntil, settings.paused else { return status }
         return "Paused until " + end.formatted(date:.omitted,time:.shortened)
+    }
+    func replaceUnreadableSettings() {
+        guard needsRecovery else { return }
+        // Only the confirmed recovery action may replace the original payload.
+        needsRecovery = false
+        settings = Settings(enabled:false,onboarded:true)
     }
     func restoreDefaults() {
         if !previewing {
@@ -263,9 +273,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         item?.button?.setAccessibilityLabel("Cmdless, "+model.pauseDescription)
         item?.button?.toolTip = "Cmdless · "+model.pauseDescription
     }
+    // AppKit may supply a gear for Settings. Keep the status menu text-only
+    // without changing the status button artwork or keyboard equivalents.
+    static func alignStatusMenu(_ menu: NSMenu) {
+        for row in menu.items where !row.isSeparatorItem {
+            row.image = nil
+            #if compiler(>=6.4)
+            if #available(macOS 27.0, *) { row.preferredImageVisibility = .hidden }
+            #endif
+        }
+    }
     func menuNeedsUpdate(_ menu: NSMenu) {
         model.monitor.refreshStatus()
         menu.removeAllItems()
+        defer { Self.alignStatusMenu(menu) }
         func add(_ title:String, _ action:Selector?, _ checked:Bool = false, _ key:String = "") {
             let row = menu.addItem(withTitle:title,action:action,keyEquivalent:key)
             row.target = self
@@ -276,6 +297,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let excluded = model.status == "Passing through"
         add(model.live ? "Active in "+name : excluded ? "Passing through in "+name : model.pauseDescription,nil)
         if excluded { add("Native shortcuts preserved",nil) }
+        if model.needsRecovery {
+            add("Review Saved Settings…",#selector(openSettings))
+            menu.addItem(.separator())
+            add("Quit Cmdless",#selector(quit),false,"q")
+            return
+        }
         if model.settings.spotlightKey != nil && NSEvent.modifierFlags.contains(.option) {
             add("Spotlight · " + model.monitor.spotlightStatus,nil)
         }
@@ -311,7 +338,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
                 entry.submenu = submenu
             }
         } else { add("Enable Translation",#selector(toggle)) }
-        if let app = NSWorkspace.shared.frontmostApplication, let id = app.bundleIdentifier {
+        if let app = NSWorkspace.shared.frontmostApplication, let id = app.bundleIdentifier,
+           id != Bundle.main.bundleIdentifier, id != "com.apple.loginwindow" {
             currentID = id
             currentGame = isGameBundle(app.bundleURL)
             let disabled = model.settings.profile(id,game:currentGame).mode == .disabled
@@ -324,8 +352,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
     @objc func toggle() {
         var next = model.settings
-        next.resume()
-        next.enabled = true
+        next.setEnabled(true)
         model.settings = next
     }
     @objc func retry() { model.monitor.retry() }

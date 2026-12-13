@@ -14,7 +14,11 @@ iconutil -c icns build/Cmdless.iconset -o "$app/Contents/Resources/Cmdless.icns"
 fi
 cp build/Cmdless.iconset/icon_256x256.png "$app/Contents/Resources/CmdlessKey.png"
 cp Info.plist "$app/Contents/"
-cp LICENSE README.md ARCHITECTURE.md COMPATIBILITY.md ROADMAP.md "$app/Contents/Resources/"
+cp LICENSE README.md "$app/Contents/Resources/"
+mkdir -p "$app/Contents/Resources/docs"
+cp docs/*.md docs/Cmdless.png "$app/Contents/Resources/docs/"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
-ditto --norsrc -c -k --keepParent "$app" "build/Cmdless-$version-$(uname -m).zip"
+if [[ "${SKIP_ZIP:-0}" != 1 ]]; then
+    ditto --norsrc -c -k --keepParent "$app" "build/Cmdless-$version-$(uname -m).zip"
+fi

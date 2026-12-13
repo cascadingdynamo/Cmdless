@@ -192,6 +192,11 @@ struct Settings: Codable {
         paused = true
         pauseUntil = length == .manual ? nil : now.addingTimeInterval(TimeInterval(length.rawValue))
     }
+    mutating func setEnabled(_ value:Bool) {
+        enabled = value
+        // Disabling cancels the timer, never an explicit manual pause.
+        if !value && pauseUntil != nil { resume() }
+    }
     mutating func resume() {
         paused = false
         pauseUntil = nil
@@ -215,7 +220,8 @@ struct Settings: Codable {
         apps[id] = nil
     }
     static func acceptsPause(_ chord: Chord) -> Bool {
-        chord.mods == 7 && Chord.names[chord.key].map { $0.count == 1 && $0.first!.isLetter } == true
+        // Saved bindings are physical. French M occupies the US semicolon key.
+        chord.mods == 7 && (chord.key == 41 || Chord.names[chord.key].map { $0.count == 1 && $0.first!.isLetter } == true)
     }
     static let exceptions = [
         "com.apple.Terminal","com.googlecode.iterm2","dev.warp.Warp-Stable","dev.warp.Warp-Preview",
@@ -246,7 +252,7 @@ struct Settings: Codable {
         }
         guard s.version == 2, acceptsPause(s.emergency), s.global.valid(),
               s.apps.allSatisfy({ !$0.key.isEmpty && $0.value.rules.valid() }) else { return nil }
-        if !s.paused || !s.enabled { s.resume() }
+        if !s.paused || (!s.enabled && s.pauseUntil != nil) { s.resume() }
         s.expirePause(now:now)
         return s
     }

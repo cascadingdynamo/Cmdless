@@ -4,6 +4,56 @@ import SwiftUI
 @main enum Render {
     @MainActor static func main() {
         _ = NSApplication.shared
+        let menu = NSMenu()
+        let settings = menu.addItem(withTitle:"Settings…",action:#selector(AppDelegate.openSettings),keyEquivalent:",")
+        settings.image = NSImage(systemSymbolName:"gearshape",accessibilityDescription:nil)
+        let quit = menu.addItem(withTitle:"Quit Cmdless",action:#selector(AppDelegate.quit),keyEquivalent:"q")
+        AppDelegate.alignStatusMenu(menu)
+        precondition(settings.image == nil && settings.indentationLevel == quit.indentationLevel)
+        precondition(settings.keyEquivalent == "," && settings.action == #selector(AppDelegate.openSettings))
+        #if compiler(>=6.4)
+        if #available(macOS 27.0, *) {
+            precondition(settings.preferredImageVisibility == .hidden)
+        }
+        #endif
+        let suite = "cmdless.test." + UUID().uuidString
+        let store = UserDefaults(suiteName:suite)!
+        defer { store.removePersistentDomain(forName:suite) }
+        var future = Settings(onboarded:true)
+        future.version = 99
+        future.apps["example"] = Profile(mode:.disabled)
+        let original = try! JSONEncoder().encode(future)
+        store.set(original,forKey:"configuration")
+        let recovery = Model(configurationStore:store)
+        precondition(recovery.needsRecovery && !recovery.settings.enabled)
+        recovery.settings.onboarded = true
+        precondition(store.data(forKey:"configuration") == original)
+        recovery.replaceUnreadableSettings()
+        let reopened = Model(configurationStore:store)
+        precondition(!reopened.needsRecovery && reopened.settings.onboarded && !reopened.settings.enabled)
+        print("Unreadable settings preserved until explicit replacement")
+        print("Text-only status menu and Settings shortcut passed")
+        func markerRect(_ node:NSView, in root:NSView) -> NSRect? {
+            if node is UpdateButtonMarker.Marker { return node.convert(node.bounds,to:root) }
+            for child in node.subviews {
+                if let rect = markerRect(child,in:root) { return rect }
+            }
+            return nil
+        }
+        var originalRect:NSRect?
+        let checkWindow = NSWindow(contentRect:NSRect(x:0,y:0,width:800,height:540),styleMask:.borderless,backing:.buffered,defer:false)
+        for (busy,text,available) in [(false,"",false),(true,"",false),(false,"Up to date",false),
+            (false,"Available: v1.1.0",true),(false,"Couldn’t check GitHub. Try again later.",false)] {
+            let link = available ? URL(string:"https://github.com/cascadingdynamo/Cmdless/releases") : nil
+            let host = NSHostingView(rootView:UpdateControl(checking:busy,message:text,release:link,check:{}).frame(width:800,height:540))
+            checkWindow.contentView = host
+            checkWindow.layoutIfNeeded()
+            RunLoop.main.run(until:Date().addingTimeInterval(0.05))
+            guard let rect = markerRect(host,in:host) else { fatalError("Missing update control") }
+            precondition(rect.width > 0 && (originalRect == nil || originalRect == rect))
+            originalRect = rect
+        }
+        print("Update button bounds stable in all five states",originalRect!)
         let icons = NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:480,pixelsHigh:120,bitsPerSample:8,
             samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
         NSGraphicsContext.saveGraphicsState()

@@ -42,7 +42,23 @@ struct Preferences: View {
     @ViewState private var recording = false
     var body: some View {
         Group {
-            if !model.settings.onboarded { welcome }
+            if model.needsRecovery {
+                VStack(spacing:16) {
+                    Text("Cmdless couldn’t read your settings").font(.title2.bold())
+                    Text("Translation is off. Your saved profiles are untouched. If you used a newer version, reopen it to keep your settings.")
+                        .frame(width:420).multilineTextAlignment(.center)
+                    HStack {
+                        Button("Quit Cmdless") { NSApp.terminate(nil) }
+                        Button("Reset Saved Shortcuts…") { resetAll = true }
+                            .alert("Replace unreadable settings?",isPresented:$resetAll) {
+                                Button("Cancel",role:.cancel) {}
+                                Button("Replace Settings",role:.destructive) { model.replaceUnreadableSettings() }
+                            } message: {
+                                Text("This permanently replaces saved app profiles and shortcut preferences with defaults. Translation stays off.")
+                            }
+                    }
+                }
+            } else if !model.settings.onboarded { welcome }
             else {
                 VStack(spacing:0) {
                     Picker("Settings",selection:$model.section) {
@@ -154,8 +170,7 @@ struct Preferences: View {
             Section("Translation") {
                 Toggle("Enable Cmdless",isOn:Binding(get:{model.settings.enabled},set:{ value in
                     var s = model.settings
-                    s.enabled = value
-                    s.resume()
+                    s.setEnabled(value)
                     model.settings = s
                 }))
                 settingRow("Keyboard layout",model.layout.summary) {
@@ -226,23 +241,19 @@ struct Preferences: View {
             Text("Keep Control.").font(.headline)
             Text("Version "+current+(preview.map { " Preview "+$0 } ?? "")+" · macOS 13+")
             if let source {
-                HStack {
-                    Button(checking ? "Checking…" : "Check for Updates") {
-                        checking = true
-                        updateMessage = ""
-                        newer = false
-                        Task { @MainActor in
-                            defer { checking = false }
-                            do {
-                                if let tag = try await source.check(current:current,preview:preview.flatMap(Int.init)) {
-                                    updateMessage = "Available: "+tag
-                                    newer = true
-                                } else { updateMessage = "Up to date" }
-                            } catch { updateMessage = "Couldn’t check GitHub. Try again later." }
-                        }
-                    }.disabled(checking).help("Contact GitHub for the latest release")
-                    Text(updateMessage)
-                    if newer { Link("View Release",destination:source.page) }
+                UpdateControl(checking:checking,message:updateMessage,release:newer ? source.page : nil) {
+                    checking = true
+                    updateMessage = ""
+                    newer = false
+                    Task { @MainActor in
+                        defer { checking = false }
+                        do {
+                            if let tag = try await source.check(current:current,preview:preview.flatMap(Int.init)) {
+                                updateMessage = "Available: "+tag
+                                newer = true
+                            } else { updateMessage = "Up to date" }
+                        } catch { updateMessage = "Couldn’t check GitHub. Try again later." }
+                    }
                 }
             }
             Text("No keyboard history, clipboard access, or analytics. Settings stay on this Mac.").frame(width:420)
@@ -483,6 +494,7 @@ struct Applications: View {
 }
 
 private struct PauseRecorder: View {
+    @Environment(\.shortcutLayout) private var layout
     let finish: (Chord?) -> Void
     @ViewState private var invalid = false
     @ViewState private var pressed = ""
@@ -501,7 +513,7 @@ private struct PauseRecorder: View {
                 if event.keyCode == 53 { finish(nil); return }
                 guard let cg = event.cgEvent else { return }
                 let chord = Chord(cg)
-                if Settings.acceptsPause(chord) { finish(chord) } else { invalid = true }
+                if layout.acceptsPauseRecording(chord) { finish(chord) } else { invalid = true }
             }.frame(width:240,height:44)
                 .background(.background,in:RoundedRectangle(cornerRadius:7))
                 .overlay(RoundedRectangle(cornerRadius:7).stroke(Color.accentColor,lineWidth:2))
@@ -542,3 +554,33 @@ private struct RecorderField: NSViewRepresentable {
     }
     func updateNSView(_ view:Field,context:NSViewRepresentableContext<RecorderField>) { view.receive = receive }
 }
+
+// Keep the button centered while the result and optional release link change.
+struct UpdateControl: View {
+    let checking: Bool
+    let message: String
+    let release: URL?
+    let check: () -> Void
+    var body: some View {
+        VStack(spacing:6) {
+            Button("Check for Updates",action:check)
+                .disabled(checking)
+                .help("Contact GitHub for the latest release")
+                #if RENDER
+                .background(UpdateButtonMarker())
+                #endif
+            HStack(spacing:8) {
+                Text(checking ? "Checking…" : message)
+                if let release { Link("View Release",destination:release) }
+            }.font(.callout).frame(width:440,height:22)
+        }
+    }
+}
+
+#if RENDER
+struct UpdateButtonMarker: NSViewRepresentable {
+    final class Marker: NSView {}
+    func makeNSView(context:NSViewRepresentableContext<UpdateButtonMarker>) -> Marker { Marker() }
+    func updateNSView(_ view:Marker,context:NSViewRepresentableContext<UpdateButtonMarker>) {}
+}
+#endif

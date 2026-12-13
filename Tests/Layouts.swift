@@ -50,6 +50,13 @@ import Foundation
             }
         }
         let de = layout("German"), fr = layout("French")
+        check(fr.acceptsPauseRecording(Chord(41,7)))
+        check(!fr.acceptsPauseRecording(Chord(46,7)))
+        check(!baseline[0].acceptsPauseRecording(Chord(41,7)))
+        var savedPause = Settings()
+        savedPause.emergency = Chord(41,7)
+        let saved = Settings.decode(try JSONEncoder().encode(savedPause))
+        check(saved?.emergency == savedPause.emergency)
         check(plan(de).resolve(Chord(16,1)) == .send(Chord(16,8)))
         check(plan(de).resolve(Chord(6,1)) == .send(Chord(16,10)))
         check(plan(de).resolve(Chord(16,3)) == .send(Chord(16,10)))

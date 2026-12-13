@@ -127,6 +127,11 @@ struct KeyLayout: Equatable {
         return .send(physical)
     }
 
+    func acceptsPauseRecording(_ chord:Chord) -> Bool {
+        guard Settings.acceptsPause(chord) else { return false }
+        let label = keyName(chord.key)
+        return label.utf8.count == 1 && ("A"..."Z").contains(label)
+    }
     func keyName(_ key:Int) -> String {
         if known && !base.isEmpty && printable(key) { return base[key] ?? "Dead key" }
         return Chord.names[key] ?? "?"
