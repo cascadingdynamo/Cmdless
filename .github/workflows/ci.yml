@@ -6,6 +6,12 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      image:
+        description: macOS runner image
+        type: choice
+        default: macos-latest
+        options: [macos-latest, macos-15]
 
 permissions:
   contents: read
@@ -17,7 +23,7 @@ concurrency:
 jobs:
   test:
     name: Test and package
-    runs-on: macos-15
+    runs-on: ${{ inputs.image || 'macos-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
